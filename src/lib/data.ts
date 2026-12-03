@@ -16,7 +16,7 @@ export async function getClasses(schoolYear: number): Promise<Array<{ className:
   return [...map.entries()].map(([className, yearLevel]) => ({ className, yearLevel })).sort((a, b) => a.yearLevel - b.yearLevel || a.className.localeCompare(b.className));
 }
 
-export async function getAssessments(schoolYear: number, kind?: 'AR' | 'UASA' | 'PBD'): Promise<Assessment[]> {
+export async function getAssessments(schoolYear: number, kind?: 'AR' | 'UASA' | 'PBD' | 'MPT4'): Promise<Assessment[]> {
   let q = supabase.from('v2_assessments').select('*').eq('school_year', schoolYear).eq('is_active', true).order('kind').order('sequence_no', { ascending: true });
   if (kind) q = q.eq('kind', kind);
   const { data, error } = await q;
@@ -64,6 +64,23 @@ export async function ensureUasa(schoolYear: number): Promise<Assessment> {
     code: 'UASA',
     title: `UASA ${schoolYear}`,
     source_kind: 'manual',
+    is_active: true
+  }).select('*').single();
+  if (error) throw error;
+  return data as Assessment;
+}
+
+// MPT4 (Tahun 4 only) happens once per year, always stored with code 'MPT4'.
+export async function ensureMpt4(schoolYear: number): Promise<Assessment> {
+  const existing = await getAssessments(schoolYear, 'MPT4');
+  const found = existing.find((a) => a.code === 'MPT4');
+  if (found) return found;
+  const { data, error } = await supabase.from('v2_assessments').insert({
+    school_year: schoolYear,
+    kind: 'MPT4',
+    code: 'MPT4',
+    title: `MPT4 ${schoolYear}`,
+    source_kind: 'pdf',
     is_active: true
   }).select('*').single();
   if (error) throw error;

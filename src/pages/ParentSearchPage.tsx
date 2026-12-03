@@ -8,6 +8,7 @@ import { ParentPsychometricSection, type ParentPsychometric } from '../component
 import { ParentPrintDocument } from '../components/ParentPrintDocument';
 import { PageHeader } from '../components/PageHeader';
 import { supabase } from '../lib/supabase';
+import { groupMpt4ForReport, type Mpt4ReportRow } from '../lib/mpt4';
 
 type AcademicRow = {
   assessment:string; assessment_title:string; assessment_kind:string; sequence_no:number|null; school_year:number|null;
@@ -21,6 +22,7 @@ interface ParentReport {
   student:{name:string;student_id:string;class_name:string;year_level:number;school_year:number};
   academic:AcademicRow[];
   pbd:PbdRow[];
+  mpt4?:Mpt4ReportRow[];
   psychometric?:ParentPsychometric[];
 }
 
@@ -44,8 +46,8 @@ export function ParentSearchPage(){
   const academicAssessments=useMemo(()=>{
     if(!report)return [];
     const map=new Map<string,{code:string;sequence:number;year:number}>();
-    // UASA is the end-of-year exam, so it always sorts after every AR of the same year.
-    report.academic.forEach(r=>map.set(r.assessment,{code:r.assessment,sequence:r.assessment_kind==='UASA'?999:Number(r.sequence_no||0),year:Number(r.school_year||0)}));
+    // UASA is the end-of-year exam, so it always sorts after every AR of the same year; MPT4 (Tahun 4) comes after UASA.
+    report.academic.forEach(r=>map.set(r.assessment,{code:r.assessment,sequence:r.assessment_kind==='MPT4'?1000:r.assessment_kind==='UASA'?999:Number(r.sequence_no||0),year:Number(r.school_year||0)}));
     return [...map.values()].sort((a,b)=>a.year-b.year||a.sequence-b.sequence||a.code.localeCompare(b.code));
   },[report]);
 
@@ -87,6 +89,8 @@ export function ParentSearchPage(){
   const latestPbdRows=report?.pbd.filter(r=>r.assessment===latestPbd)||[];
   const pbdMtm=latestPbdRows.filter(r=>r.tp>=3).length;
   const trendDelta=academicTrend.length>1?academicTrend[academicTrend.length-1].average-academicTrend[0].average:null;
+  const mpt4=useMemo(()=>groupMpt4ForReport(report?.mpt4),[report]);
+  const mpt4Grade=(code:string)=>report?.academic.find(r=>r.assessment_kind==='MPT4'&&r.subject_code===code&&Number(r.school_year)===mpt4.year)?.grade||'';
   const initials=report?.student.name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('')||'';
 
   return <div className={`parent-page ${report?'has-report':''}`}>
@@ -165,9 +169,15 @@ export function ParentSearchPage(){
         <div className="parent-mobile-cards">{pbdSubjects.map(s=><div className="parent-mobile-card" key={s.code}><h3>{s.name}</h3><ul>{pbdAssessments.map(a=>{const r=report.pbd.find(x=>(x.subject_code||x.subject)===s.code&&x.assessment===a.code);return <li key={a.code}><span className="parent-mobile-round">{a.code}</span>{r?<span className={`tp-orb tp-${r.tp}`}>TP{r.tp}</span>:<span className="parent-mobile-empty">Tiada rekod</span>}</li>})}</ul></div>)}</div>
       </GlassCard>
 
+      {mpt4.subjects.length>0&&<GlassCard className="parent-detail-card premium-parent-card">
+        <div className="parent-section-head"><div><span>MPT4 · {mpt4.year}</span><h2>Matriks Pembelajaran Tahun 4</h2><p>Markah dan tahap penguasaan mengikut bahagian</p></div><BookOpenCheck size={20}/></div>
+        <div className="table-scroll parent-table-scroll"><table className="data-table parent-premium-table"><thead><tr><th>Mata Pelajaran</th><th>Domain</th><th>Bahagian</th><th>Markah</th><th>Tahap Penguasaan</th></tr></thead>
+          <tbody>{mpt4.subjects.map(s=>s.rows.map((r,i)=><tr key={s.code+r.section_key}>{i===0&&<td rowSpan={s.rows.length}><strong>{s.name}</strong><div style={{marginTop:6,opacity:.8,fontSize:13}}>Jumlah {s.total} / {s.max}{mpt4Grade(s.code)?` · Gred ${mpt4Grade(s.code)}`:''}</div></td>}<td>{r.domain}</td><td>{r.section_label}</td><td>{r.mark??'—'} / {r.max_mark}</td><td><strong>{r.mastered===true?'Menguasai':r.mastered===false?'Belum Menguasai':'—'}</strong></td></tr>))}</tbody></table></div>
+      </GlassCard>}
+
       <ParentPsychometricSection profiles={report.psychometric} />
 
-      <ParentPrintDocument student={report.student} academic={report.academic} pbd={report.pbd} psychometric={report.psychometric}
+      <ParentPrintDocument student={report.student} academic={report.academic} pbd={report.pbd} psychometric={report.psychometric} mpt4={report.mpt4}
         academicRounds={academicAssessments} academicSubjects={academicSubjects} pbdRounds={pbdAssessments} pbdSubjects={pbdSubjects} />
     </div>}
   </div>

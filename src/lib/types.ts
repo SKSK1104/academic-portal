@@ -1,4 +1,4 @@
-export type AssessmentKind = 'AR' | 'UASA' | 'PBD';
+export type AssessmentKind = 'AR' | 'UASA' | 'PBD' | 'MPT4';
 export type ImportKind = 'ROSTER_CSV' | 'AR_XLSX' | 'UASA_PDF' | 'PBD_PDF';
 
 export interface Student {

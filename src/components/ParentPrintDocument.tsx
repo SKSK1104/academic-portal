@@ -5,13 +5,14 @@ import { MI_CODES, MI_LABELS, aptitudeStrengths, miLevel, tagCodes, type PsyProf
 import { BAHAGIAN_B_TEXT, FORMAT_TITLES, LEVEL_BANDS, MI_DESCRIPTIONS } from '../lib/psychometricText';
 import { SCHOOL_CODE, SCHOOL_NAME } from '../lib/constants';
 import { SCHOOL_LOGO_DATA_URI } from '../lib/schoolLogo';
+import { groupMpt4ForReport, type Mpt4ReportRow } from '../lib/mpt4';
 import type { ParentPsychometric } from './ParentPsychometricSection';
 
 // A formal, print-only version of the parent report. It is rendered directly
 // into <body> (outside the app), so when printing, the whole website is hidden
 // and only this document appears. On screen it is never visible.
 
-type AcademicRow = { assessment: string; subject_code: string; subject: string; score: number | null; grade: string | null };
+type AcademicRow = { assessment: string; assessment_kind?: string; school_year?: number | null; subject_code: string; subject: string; score: number | null; grade: string | null };
 type PbdRow = { assessment: string; subject_code: string; subject: string; tp: number };
 type Round = { code: string };
 type Subject = { code: string; name: string };
@@ -21,6 +22,7 @@ export interface ParentPrintProps {
   academic: AcademicRow[];
   pbd: PbdRow[];
   psychometric?: ParentPsychometric[];
+  mpt4?: Mpt4ReportRow[];
   academicRounds: Round[];
   academicSubjects: Subject[];
   pbdRounds: Round[];
@@ -46,7 +48,7 @@ export function ParentPrintDocument(props: ParentPrintProps) {
   return createPortal(<PrintDoc {...props} />, document.body);
 }
 
-function PrintDoc({ student, academic, pbd, psychometric, academicRounds, academicSubjects, pbdRounds, pbdSubjects }: ParentPrintProps) {
+function PrintDoc({ student, academic, pbd, psychometric, mpt4, academicRounds, academicSubjects, pbdRounds, pbdSubjects }: ParentPrintProps) {
   const printed = new Date().toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' });
   const cell = (s: string, r: string) => academic.find((x) => (x.subject_code || x.subject) === s && x.assessment === r);
   const roundAvg = (r: string) => {
@@ -65,6 +67,8 @@ function PrintDoc({ student, academic, pbd, psychometric, academicRounds, academ
   const latestPbdRows = pbd.filter((x) => x.assessment === latestPbd);
   const tpCount = (tp: number) => latestPbdRows.filter((x) => x.tp === tp).length;
 
+  const mpt4Group = groupMpt4ForReport(mpt4);
+  const mpt4Grade = (code: string) => academic.find((x) => x.assessment_kind === 'MPT4' && x.subject_code === code && Number(x.school_year) === mpt4Group.year)?.grade || '';
   const psy = psychometric?.length ? [...psychometric].sort((a, b) => Number(b.school_year) - Number(a.school_year))[0] : null;
   let section = 0;
   const next = () => String.fromCharCode(65 + section++);
@@ -113,6 +117,18 @@ function PrintDoc({ student, academic, pbd, psychometric, academicRounds, academ
         })}</tr>)}</tbody>
       </table>
       <p className="ppd-note">Taburan Tahap Penguasaan ({latestPbd}): {[1, 2, 3, 4, 5, 6].map((tp) => `TP${tp}: ${tpCount(tp)}`).join(' · ')}. {latestPbdRows.filter((x) => x.tp >= 3).length} subjek mencapai TP3–TP6.</p>
+    </section>}
+
+    {mpt4Group.subjects.length > 0 && <section className="ppd-section">
+      <h2>{next()}. Matriks Pembelajaran Tahun 4 (MPT4) {mpt4Group.year}</h2>
+      <table className="ppd-table">
+        <thead><tr><th className="ppd-subject">Mata Pelajaran</th><th>Domain</th><th>Bahagian</th><th>Markah</th><th>Tahap Penguasaan</th></tr></thead>
+        <tbody>{mpt4Group.subjects.map((s) => s.rows.map((r, i) => <tr key={s.code + r.section_key}>
+          {i === 0 && <td className="ppd-subject" rowSpan={s.rows.length}><strong>{s.name}</strong><br/>Jumlah {s.total} / {s.max}{mpt4Grade(s.code) ? ` · Gred ${mpt4Grade(s.code)}` : ''}</td>}
+          <td>{r.domain}</td><td>{r.section_label}</td><td className="ppd-num">{r.mark ?? '—'} / {r.max_mark}</td>
+          <td><strong>{r.mastered === true ? 'Menguasai' : r.mastered === false ? 'Belum Menguasai' : '—'}</strong></td>
+        </tr>))}</tbody>
+      </table>
     </section>}
 
     {psy && <PsySection p={psy} letter={next()} />}

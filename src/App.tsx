@@ -12,6 +12,7 @@ const ImportCenterPage = lazy(() => import('./pages/ImportCenterPage').then((m) 
 const IntelligencePage = lazy(() => import('./pages/IntelligencePage').then((m) => ({ default: m.IntelligencePage })));
 const MarkEntryPage = lazy(() => import('./pages/MarkEntryPage').then((m) => ({ default: m.MarkEntryPage })));
 const ParentSearchPage = lazy(() => import('./pages/ParentSearchPage').then((m) => ({ default: m.ParentSearchPage })));
+const Mpt4AnalysisPage = lazy(() => import('./pages/Mpt4AnalysisPage').then((m) => ({ default: m.Mpt4AnalysisPage })));
 const PbdAnalysisPage = lazy(() => import('./pages/PbdAnalysisPage').then((m) => ({ default: m.PbdAnalysisPage })));
 const PublicAcademicPage = lazy(() => import('./pages/PublicAcademicPage').then((m) => ({ default: m.PublicAcademicPage })));
 const PublicPsychometricPage = lazy(() => import('./pages/PublicPsychometricPage').then((m) => ({ default: m.PublicPsychometricPage })));
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="pengisian" element={<MarkEntryPage />} />
         <Route path="import" element={<ImportDataRoute />} />
         <Route path="analisis" element={<AcademicAnalysisPage />} />
+        <Route path="mpt4" element={<Mpt4AnalysisPage />} />
         <Route path="pbd" element={<PbdAnalysisPage />} />
         <Route path="panduan" element={<GuidePage />} />
         <Route path="kecerdasan" element={<IntelligencePage />} />

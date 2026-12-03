@@ -1,6 +1,7 @@
 import { CloudUpload, Save, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { GlassCard } from '../components/GlassCard';
+import { Mpt4Entry } from '../components/Mpt4Entry';
 import { PageHeader } from '../components/PageHeader';
 import { getAssessments, getAvailableYears, getClasses, getSubjectsForYear } from '../lib/data';
 import { gradeFromScore } from '../lib/grade';
@@ -19,7 +20,7 @@ interface EntryRow {
 export function MarkEntryPage() {
   const [years, setYears] = useState<number[]>([]);
   const [year, setYear] = useState(new Date().getFullYear());
-  const [mode, setMode] = useState<'AR' | 'UASA'>('AR');
+  const [mode, setMode] = useState<'AR' | 'UASA' | 'MPT4'>('AR');
   const [filledKeys, setFilledKeys] = useState<Set<string>>(new Set());
   const [classes, setClasses] = useState<Array<{ className: string; yearLevel: number }>>([]);
   const [className, setClassName] = useState('');
@@ -40,7 +41,7 @@ export function MarkEntryPage() {
   }, []);
 
   useEffect(() => {
-    if (!year) return;
+    if (!year || mode === 'MPT4') return;
     Promise.all([getClasses(year), getAssessments(year, mode)]).then(([cs, ars]) => {
       setClasses(cs);
       setClassName((current) => cs.some((x) => x.className === current) ? current : (cs[0]?.className || ''));
@@ -49,7 +50,7 @@ export function MarkEntryPage() {
   }, [year, mode]);
 
   useEffect(() => {
-    if (!selectedClass) return;
+    if (!selectedClass || mode === 'MPT4') return;
     getSubjectsForYear(selectedClass.yearLevel, mode).then((subs) => {
       setSubjects(subs);
       setSubjectId((current) => subs.some((s) => s.id === current) ? current : (subs[0]?.id || ''));
@@ -57,7 +58,7 @@ export function MarkEntryPage() {
   }, [selectedClass, mode]);
 
   useEffect(() => {
-    if (!className || !subjectId || !orderedAssessments.length) { setRows([]); return; }
+    if (mode === 'MPT4' || !className || !subjectId || !orderedAssessments.length) { setRows([]); return; }
     void loadRows();
   }, [className, subjectId, orderedAssessments, year]);
 
@@ -199,6 +200,9 @@ export function MarkEntryPage() {
     finally { setSaving(false); }
   }
 
+  const modeSelect = <label>Jenis<select value={mode} onChange={(e) => { setMode(e.target.value as 'AR' | 'UASA' | 'MPT4'); setRows([]); setMessage(''); }}><option value="AR">AR</option><option value="UASA">UASA</option><option value="MPT4">MPT4 (Tahun 4)</option></select></label>;
+  if (mode === 'MPT4') return <Mpt4Entry modeSelect={modeSelect} />;
+
   return <>
     <style>{`
       .ar-entry-scroll{overflow:auto!important;-webkit-overflow-scrolling:touch;position:relative}
@@ -224,7 +228,7 @@ export function MarkEntryPage() {
 
     <GlassCard className="filter-card">
       <div className="filter-grid three">
-        <label>Jenis<select value={mode} onChange={(e) => { setMode(e.target.value as 'AR' | 'UASA'); setRows([]); setMessage(''); }}><option value="AR">AR</option><option value="UASA">UASA</option></select></label>
+        {modeSelect}
         <label>Tahun<select value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
         <label>Kelas<select value={className} onChange={(e) => setClassName(e.target.value)}>{classes.map((x) => <option key={x.className} value={x.className}>{x.yearLevel} {formatClass(x.className)}</option>)}</select></label>
         <label>Mata Pelajaran<select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>{subjects.map((s) => <option value={s.id} key={s.id}>{s.name_ms}</option>)}</select></label>

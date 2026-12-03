@@ -38,15 +38,18 @@ Deno.serve(async (req) => {
     const enrolmentIds = enrolments.map((e:any) => e.id);
     const latest = enrolments.find((e:any) => e.is_active) || enrolments[0];
 
-    const [{ data: marks, error: marksError }, { data: pbdRows, error: pbdError }] = await Promise.all([
+    const [{ data: marks, error: marksError }, { data: pbdRows, error: pbdError }, mpt4Result] = await Promise.all([
       db.from('v2_academic_marks').select('assessment_id,enrolment_id,subject_id,score,grade').in('enrolment_id', enrolmentIds),
       db.from('v2_pbd_records').select('assessment_id,enrolment_id,subject_id,tp').in('enrolment_id', enrolmentIds),
+      db.from('v2_mpt4_sections').select('assessment_id,enrolment_id,subject_id,section_key,section_label,domain,sort_order,max_mark,mark,mastered').in('enrolment_id', enrolmentIds),
     ]);
     if (marksError) throw marksError;
     if (pbdError) throw pbdError;
+    // MPT4 sections are optional: if this lookup fails, the rest of the report is unaffected.
+    const mpt4Rows: any[] = mpt4Result.error ? [] : (mpt4Result.data || []);
 
-    const subjectIds = [...new Set([...(marks || []).map((r:any) => r.subject_id), ...(pbdRows || []).map((r:any) => r.subject_id)])];
-    const assessmentIds = [...new Set([...(marks || []).map((r:any) => r.assessment_id), ...(pbdRows || []).map((r:any) => r.assessment_id)])];
+    const subjectIds = [...new Set([...(marks || []).map((r:any) => r.subject_id), ...(pbdRows || []).map((r:any) => r.subject_id), ...mpt4Rows.map((r:any) => r.subject_id)])];
+    const assessmentIds = [...new Set([...(marks || []).map((r:any) => r.assessment_id), ...(pbdRows || []).map((r:any) => r.assessment_id), ...mpt4Rows.map((r:any) => r.assessment_id)])];
 
     const [{ data: subjects, error: subjectsError }, { data: assessments, error: assessmentsError }] = await Promise.all([
       subjectIds.length ? db.from('v2_subjects').select('id,code,name_ms').in('id', subjectIds) : Promise.resolve({ data: [], error: null }),
@@ -78,6 +81,17 @@ Deno.serve(async (req) => {
         school_year: a?.school_year ?? e?.school_year ?? null, subject_code: s?.code || '', subject: s?.name_ms || '', tp: r.tp
       };
     }).filter((r:any) => r.assessment && r.subject);
+
+    const mpt4 = mpt4Rows.map((r:any) => {
+      const a:any = assessmentMap.get(r.assessment_id);
+      const s:any = subjectMap.get(r.subject_id);
+      return {
+        assessment: a?.code || '', school_year: a?.school_year ?? null, subject_code: s?.code || '', subject: s?.name_ms || '',
+        section_key: r.section_key, section_label: r.section_label, domain: r.domain, sort_order: r.sort_order,
+        max_mark: r.max_mark, mark: r.mark === null ? null : Number(r.mark), mastered: r.mastered
+      };
+    }).filter((r:any) => r.assessment && r.subject)
+      .sort((x:any,y:any) => Number(x.school_year)-Number(y.school_year) || x.subject_code.localeCompare(y.subject_code) || Number(x.sort_order)-Number(y.sort_order));
 
     // Pentaksiran Psikometrik (optional): only the child's own profile, without
     // name or MyKid. If this lookup fails, the rest of the report is unaffected.
@@ -111,6 +125,7 @@ Deno.serve(async (req) => {
       },
       academic,
       pbd,
+      mpt4,
       psychometric,
     });
   } catch (error) {
