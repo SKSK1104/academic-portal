@@ -166,7 +166,7 @@ export function Mpt4AnalysisPage() {
 
     <div className="mpt4-grid">
       <GlassCard className="chart-card premium-card">
-        <div className="card-toolbar"><div><h2>Taburan Gred</h2></div><span className="status-chip">Ketuk bar untuk senarai murid</span></div>
+        <div className="card-toolbar"><div><h2>Taburan Gred</h2></div><span className="status-chip">Tekan bar untuk senarai murid</span></div>
         <div style={{ height: 280 }}>{loading ? <div className="empty-inline">Memuatkan…</div> : sat ? <ResponsiveContainer width="100%" height="100%"><BarChart data={gradeCounts} margin={{ top: 26, right: 10, bottom: 6, left: 0 }}><CartesianGrid vertical={false}/><XAxis dataKey="grade" tickLine={false} tick={{ fontSize: 14, fontWeight: 900, fill: '#c3d4e4' }}/><YAxis allowDecimals={false} width={30} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#9fb5ca' }}/><Tooltip formatter={(v) => [`${v} murid`, 'Bilangan']} contentStyle={tooltipStyle}/><Bar dataKey="count" fill={ACCENT} radius={[7, 7, 2, 2]} maxBarSize={54} cursor="pointer" onClick={(d: any) => { const g = String(d?.payload?.grade || d?.grade || ''); setNameList({ title: `Gred ${g}`, subtitle: `${subject.name} · MPT4`, names: marks.filter((m) => m.grade === g).map((m) => nameById.get(m.enrolment_id) || '—').sort() }); }}><LabelList dataKey="count" position="top" formatter={(v: any) => Number(v) ? String(v) : ''}/></Bar></BarChart></ResponsiveContainer> : <div className="empty-inline">Tiada data.</div>}</div>
       </GlassCard>
 
@@ -177,7 +177,7 @@ export function Mpt4AnalysisPage() {
     </div>
 
     <GlassCard className="summary-panel premium-card">
-      <div className="card-toolbar"><div><h2>Penguasaan Mengikut Bahagian</h2></div><span className="status-chip">Ketuk bilangan untuk senarai murid</span></div>
+      <div className="card-toolbar"><div><h2>Penguasaan Mengikut Bahagian</h2></div><span className="status-chip">Tekan bilangan untuk senarai murid</span></div>
       <div className="table-scroll"><table className="data-table mpt4-table"><thead><tr>
         <th className="left">Domain</th><th className="left">Bahagian</th><th>Markah Penuh</th><th>Purata Markah</th><th>Menguasai</th><th>Belum Menguasai</th><th className="left">% Menguasai</th>
       </tr></thead><tbody>{sectionStats.map((s) => <tr key={s.key}>
