@@ -6,6 +6,7 @@ import { PageHeader } from '../components/PageHeader';
 import { StatCard } from '../components/StatCard';
 import { getAssessments, getAvailableYears, getClasses } from '../lib/data';
 import { MPT4_SUBJECTS, MPT4_YEAR_LEVEL, mpt4Domains, mpt4MaxTotal } from '../lib/mpt4';
+import { Mpt4Overview } from '../components/Mpt4Overview';
 import { supabase } from '../lib/supabase';
 
 type Enrolment = { id: string; class_name: string; name: string };
@@ -22,7 +23,7 @@ export function Mpt4AnalysisPage() {
   const [year, setYear] = useState(new Date().getFullYear());
   const [classes, setClasses] = useState<string[]>([]);
   const [className, setClassName] = useState('ALL');
-  const [subjectCode, setSubjectCode] = useState(MPT4_SUBJECTS[0].code);
+  const [subjectCode, setSubjectCode] = useState('ALL');
   const [assessmentId, setAssessmentId] = useState<string | null>(null);
   const [enrolments, setEnrolments] = useState<Enrolment[]>([]);
   const [sections, setSections] = useState<SectionRow[]>([]);
@@ -31,7 +32,8 @@ export function Mpt4AnalysisPage() {
   const [error, setError] = useState('');
   const [nameList, setNameList] = useState<NameList>(null);
 
-  const subject = MPT4_SUBJECTS.find((s) => s.code === subjectCode)!;
+  const isAll = subjectCode === 'ALL';
+  const subject = MPT4_SUBJECTS.find((s) => s.code === subjectCode) || MPT4_SUBJECTS[0];
   const maxTotal = mpt4MaxTotal(subject);
 
   useEffect(() => { getAvailableYears().then((ys) => { setYears(ys); setYear(ys[0]); }).catch((e) => setError(e.message)); }, []);
@@ -58,7 +60,7 @@ export function Mpt4AnalysisPage() {
       const list = (er.data || []).map((e: any) => ({ id: e.id, class_name: e.class_name, name: e.students?.name || '—' })).sort((a, b) => a.name.localeCompare(b.name));
       setEnrolments(list);
       const ids = list.map((e) => e.id);
-      if (!assessmentId || !ids.length) { setSections([]); setMarks([]); return; }
+      if (isAll || !assessmentId || !ids.length) { setSections([]); setMarks([]); return; }
       const sub = await supabase.from('v2_subjects').select('id').eq('code', subjectCode).single();
       if (sub.error) throw sub.error;
       const [sr, mr] = await Promise.all([
@@ -144,17 +146,18 @@ export function Mpt4AnalysisPage() {
     <GlassCard className="filter-card no-print"><div className="filter-grid three">
       <label>Tahun<select value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
       <label>Kelas<select value={className} onChange={(e) => setClassName(e.target.value)}><option value="ALL">Semua Kelas Tahun 4</option>{classes.map((c) => <option key={c} value={c}>4 {formatClass(c)}</option>)}</select></label>
-      <label>Mata Pelajaran<select value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)}>{MPT4_SUBJECTS.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
+      <label>Mata Pelajaran<select value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)}><option value="ALL">Keseluruhan (4 mata pelajaran)</option>{MPT4_SUBJECTS.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
     </div></GlassCard>
 
     {error && <div className="notice">{error}</div>}
     {!assessmentId && !loading && <div className="notice">Tiada keputusan MPT4 untuk {year}. Muat naik PDF MPT4 di Pengisian AR / UASA (Jenis: MPT4).</div>}
 
     <div className="pristine-analysis-title">
-      <div className="analysis-context"><h2>{classDisplay}<span>{subject.name} · MPT4</span></h2><p>Matriks Pembelajaran Tahun 4 · Tahun {year}</p></div>
+      <div className="analysis-context"><h2>{classDisplay}<span>{isAll ? 'Keseluruhan' : subject.name} · MPT4</span></h2><p>Matriks Pembelajaran Tahun 4 · Tahun {year}</p></div>
       <div className="context-rule" />
     </div>
 
+    {isAll ? <Mpt4Overview enrolments={enrolments} assessmentId={assessmentId} showClass={className === 'ALL' && classes.length > 1} onNames={setNameList} /> : <>
     <div className="stats-grid six">
       <StatCard icon={Users} label="Bilangan Murid" value={enrolments.length} />
       <StatCard icon={CalendarCheck} label="Ada Keputusan" value={sat} hint={enrolments.length ? `${(sat / enrolments.length * 100).toFixed(1)}%` : '0.0%'} />
@@ -208,6 +211,8 @@ export function Mpt4AnalysisPage() {
       </tr>)}</tbody></table></div>
       <p className="mpt4-legend">Markah berwarna merah: Belum Menguasai bahagian tersebut.</p>
     </GlassCard>
+
+    </>}
 
     {nameList && <div className="grade-modal-backdrop no-print" role="dialog" aria-modal="true" aria-label={nameList.title} onMouseDown={(e) => { if (e.currentTarget === e.target) setNameList(null); }}>
       <div className="grade-modal"><div className="grade-modal-head"><div><span>{nameList.subtitle}</span><h2>{nameList.title}</h2></div><button className="icon-button" onClick={() => setNameList(null)} aria-label="Tutup"><X size={18}/></button></div><div className="grade-modal-count">{nameList.names.length} murid</div>{nameList.names.length ? <ol className="grade-modal-list">{nameList.names.map((n, i) => <li key={`${n}-${i}`}>{n}</li>)}</ol> : <div className="empty-inline">Tiada murid.</div>}</div>
